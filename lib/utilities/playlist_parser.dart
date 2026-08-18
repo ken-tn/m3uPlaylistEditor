@@ -24,7 +24,11 @@ Future<Playlist> toPlaylist(SafDocumentFile file) async {
   const splitter = LineSplitter();
   splitter
       .convert(utf8.decode(content))
-      .forEach((line) => songs.add(toUriPath(line)));
+      .forEach((line) {
+        songs.add(toUriPath(line));
+        logger.d("Adding song to playlist ${toUriPath(line)}");
+      }
+  );
 
   Playlist newPlaylist = Playlist(path: file.uri, songs: songs);
   insertPlaylist(newPlaylist);

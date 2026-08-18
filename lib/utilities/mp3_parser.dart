@@ -24,7 +24,7 @@ Future<Audio> toMP3(SafDocumentFile file) async {
   if (results.isNotEmpty) {
     logger.d("Loading database entry for $uripath");
     var entry = results[0].row;
-
+    logger.d("Path: ${entry[0]}");
     return Audio(
         path: entry[0],
         fileType: entry[1],

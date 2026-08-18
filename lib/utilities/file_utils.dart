@@ -203,7 +203,7 @@ String toUriPath(String sdPath) {
   // Uri encode path
   uriPath = Uri.encodeComponent(uriPath);
   // Prefix with Uri location
-  uriPath = '/tree/primary%3A$dirName/document/primary%3A$uriPath';
+  uriPath = 'content://com.android.externalstorage.documents/tree/primary%3A$dirName/document/primary%3A$uriPath';
 
   return uriPath;
 }
