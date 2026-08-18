@@ -1,16 +1,18 @@
 import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:m3u_playlist/models/audio_model.dart';
 import 'package:m3u_playlist/utilities/sql_utils.dart';
 import 'package:path/path.dart';
-import 'package:shared_storage/saf.dart' as saf;
+import 'package:saf_stream/saf_stream.dart';
+import 'package:saf_stream/saf_stream_platform_interface.dart';
+import 'package:saf_util/saf_util.dart';
 
 import '../utilities/file_utils.dart';
 import '../utilities/log.dart';
 
 class Playlist {
+  final _safStreamPlugin = SafStream();
+  final _safUtilPlugin = SafUtil();
   final String path;
   List<String> songs;
   final List<List<String>> past = [];
@@ -151,38 +153,29 @@ class Playlist {
   }
 
   Future<bool?> delete() async {
-    Uri playlistUri =
-        Uri.parse('content://com.android.externalstorage.documents$path');
-    final String? fileContent =
-        await saf.getDocumentContentAsString(playlistUri);
+    logger.i("Deleting playlist $path");
+    List<int> fileBytes = await _safStreamPlugin.readFileBytes(path);
 
     // Failed to get playlist content, abort
-    if (fileContent == null) {
-      return null;
-    }
+    // if (fileBytes == null) {
+    //   return null;
+    // }
 
     // Don't save an empty playlist
-    if (fileContent == '') {
-      return await saf.delete(Uri.parse(
-              'content://com.android.externalstorage.documents$path')) ??
-          false;
+    if (fileBytes.isEmpty) {
+      await _safUtilPlugin.delete(path, false);
+      return true;
     }
 
-    bool success = await saf.delete(Uri.parse(
-            'content://com.android.externalstorage.documents$path')) ??
-        false;
+    await _safUtilPlugin.delete(path, false);
     // Backup playlist in database
-    if (success) {
-      insertDeleted(name(), fileContent);
-    }
+    insertDeleted(name(), fileBytes.toString());
 
-    return success;
+    return true;
   }
 
-  Future<bool?> save() async {
+  Future<SafNewFile> save() async {
     logger.d("Attempting to save.");
-    Uri playlistUri =
-        Uri.parse('content://com.android.externalstorage.documents$path');
 
     String output = '';
     for (String song in songs) {
@@ -193,10 +186,9 @@ class Playlist {
     output = output.substring(0, output.length - 1);
     logger.d('Saving playlist\n$output');
 
-    return await saf.writeToFileAsBytes(
-      playlistUri,
-      bytes: utf8.encode(output) as Uint8List,
-      mode: FileMode.write,
+    return await _safStreamPlugin.writeFileUriBytes(
+      path,
+      utf8.encode(output),
     );
   }
 

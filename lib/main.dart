@@ -1,7 +1,6 @@
-import 'package:ffmpeg_kit_flutter/ffmpeg_kit_config.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
 import 'package:flutter/material.dart';
 import 'package:m3u_playlist/widgets/main_app.dart';
-
 import 'package:m3u_playlist/utilities/sql_utils.dart';
 
 void main() async {

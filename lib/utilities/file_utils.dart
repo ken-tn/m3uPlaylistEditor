@@ -1,19 +1,21 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:m3u_playlist/models/audio_model.dart';
 import 'package:m3u_playlist/models/playlist_model.dart';
 import 'package:path/path.dart';
-import 'package:shared_storage/shared_storage.dart';
+import 'package:path/path.dart' as path;
+import 'package:saf_stream/saf_stream.dart';
+import 'package:saf_util/saf_util.dart';
+import 'package:saf_util/saf_util_platform_interface.dart';
 
 import 'log.dart';
 import 'mp3_parser.dart';
 import 'playlist_parser.dart';
 
-const Map<String, Function> audioFileFormats = {
-  'audio/mpeg': toMP3,
-};
+const Map<String, Function> audioFileFormats = {'.mp3': toMP3};
 // '.mp4',
 // '.m4a',
 // '.m4b',
@@ -22,6 +24,9 @@ const Map<String, Function> audioFileFormats = {
 // '.ogg',
 // '.wav',
 // '.opus',
+
+final _safUtilPlugin = SafUtil();
+final _safStreamPlugin = SafStream();
 
 Future<void> _requestPermissions() async {
   if (Platform.isAndroid) {
@@ -53,84 +58,94 @@ Future<void> _requestPermissions() async {
   }
 }
 
-Future<Uri> getPlaylistsUri() async {
-  List<UriPermission> grantedUris = await persistedUriPermissions() ?? [];
-  grantedUris.removeWhere((element) =>
-      element.uri.path ==
-      'content://com.android.externalstorage.documents/tree/primary%3AMusic');
-
+Future<String> getPlaylistsUri() async {
+  final bool grantedMusic = await _safUtilPlugin.hasPersistedPermission(
+    'content://com.android.externalstorage.documents/document/primary%3AMusic',
+    checkWrite: true,
+  );
+  logger.d("Music directory permissions: $grantedMusic");
   // This is a first launch
   // App uses permissions to track playlist directories
-  if (grantedUris.isEmpty) {
+  if (!grantedMusic) {
+    await waitSafPermission(
+      'content://com.android.externalstorage.documents/document/primary%3APlaylists',
+    );
+    logger.d("Waiting for Music directory permissions...");
+  }
+
+  final bool grantedPlaylist = await _safUtilPlugin.hasPersistedPermission(
+    'content://com.android.externalstorage.documents/document/primary%3APlaylists',
+    checkWrite: true,
+  );
+  logger.d("Top-level directory permissions: $grantedPlaylist");
+  if (!grantedPlaylist) {
     // Default to playlists on documents directory
     // If there's no folder the user decide
-    late Uri chosenUri;
+    late String chosenUri;
     Directory storageDirectory = Directory('/storage/emulated/0/');
+    Directory playlists = Directory('${storageDirectory.path}/Playlists');
 
     // exists on uri doesn't work, but this does
-    if (Directory('${storageDirectory.path}/Playlists').existsSync()) {
-      logger.d('Playlists directory found');
-      final Uri playlistUri = Uri.parse(
-          'content://com.android.externalstorage.documents/tree/primary%3APlaylists');
+    if (playlists.existsSync()) {
+      logger.d('Documents Playlists found');
 
-      chosenUri = await waitSafPermission(playlistUri);
+      chosenUri = await waitSafPermission(
+        'content://com.android.externalstorage.documents/document/primary%3APlaylists',
+      );
     } else {
-      Directory documentsPlaylist =
-          Directory('${storageDirectory.path}/Documents/Playlists');
+      // We can write in the documents directory without extra permissions
+      Directory documentsPlaylist = Directory(
+        '${storageDirectory.path}/Documents/Playlists',
+      );
       if (!documentsPlaylist.existsSync()) {
         logger.d('Playlists not found, created directory.');
         documentsPlaylist.createSync();
       } else {
-        logger.d('Documents/Playlists directory found');
+        logger.d('Documents Playlists directory found');
       }
 
-      final Uri playlistUri = Uri.parse(
-          'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FPlaylists');
-
-      chosenUri = await waitSafPermission(playlistUri);
+      chosenUri = await waitSafPermission(
+        'content://com.android.externalstorage.documents/document/primary%3ADocuments%2FPlaylists',
+      );
     }
 
     logger.d("Chosen URI: $chosenUri");
-    return chosenUri;
   }
 
   // TODO: support more than 1 music path
-  return grantedUris[0].uri;
+  return 'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FPlaylists';
 }
 
 Future<Object?> createPlaylistFile(String name) async {
   //await _requestPermissions();
-  final Uri playlistUri = await getPlaylistsUri();
+  final String playlistUri = await getPlaylistsUri();
 
-  const List<DocumentFileColumn> columns = <DocumentFileColumn>[
-    DocumentFileColumn.displayName,
-  ];
+  // TODO: fix this
+  // const List<DocumentFileColumn> columns = <DocumentFileColumn>[
+  //   DocumentFileColumn.displayName,
+  // ];
 
-  final List<DocumentFile> files = [];
+  final List<SafDocumentFile> files = await _safUtilPlugin.list(playlistUri);
 
-  Stream<DocumentFile> stream = listFiles(playlistUri, columns: columns);
-  // take files from the stream and close it
-  StreamSubscription sub = stream.listen((file) {
-    files.add(file);
-  });
-  await sub.asFuture();
-  sub.cancel();
-
-  for (DocumentFile file in files) {
-    if (basenameWithoutExtension(file.name!) == name) {
+  for (SafDocumentFile file in files) {
+    if (basenameWithoutExtension(file.name) == name) {
       return file;
     }
   }
 
-  return await createFile(
+  Uint8List empty = Uint8List(0);
+  return await _safStreamPlugin.writeFileBytes(
     playlistUri,
-    mimeType: 'audio/x-mpegurl',
-    displayName: '$name.m3u',
+    '$name.m3u',
+    'audio/x-mpegurl',
+    empty,
   );
 }
 
-List<FileSystemEntity> ignoredListSync(Directory currentDir,
-    [List<FileSystemEntity>? foundFiles]) {
+List<FileSystemEntity> ignoredListSync(
+  Directory currentDir, [
+  List<FileSystemEntity>? foundFiles,
+]) {
   List<FileSystemEntity> files = currentDir.listSync(followLinks: false);
   if (files.isEmpty) {
     return files;
@@ -150,30 +165,25 @@ List<FileSystemEntity> ignoredListSync(Directory currentDir,
   return files;
 }
 
-Future<Uri?> hasSafPermission(Uri uri) async {
-  List<UriPermission> grantedUris = await persistedUriPermissions() ?? [];
-  logger.d('Granted URIs: $grantedUris');
-  if (grantedUris.isEmpty) {
-    return null;
+Future<String> waitSafPermission(String uri) async {
+  final hasPersistPermission = await _safUtilPlugin.hasPersistedPermission(uri, checkWrite: true);
+  if (hasPersistPermission) {
+    return uri;
   }
 
-  for (UriPermission permission in grantedUris) {
-    if (permission.uri == uri) {
-      return permission.uri;
+  bool hasPermission = false;
+  while (!hasPermission) {
+    SafDocumentFile? file = await _safUtilPlugin.pickDirectory(
+      initialUri: uri,
+      writePermission: true,
+      persistablePermission: true,
+    );
+    if (file != null) {
+      hasPermission = true;
     }
   }
 
-  return null;
-}
-
-Future<Uri> waitSafPermission(Uri uri) async {
-  Uri? tempUri = await hasSafPermission(uri);
-
-  while (tempUri == null) {
-    tempUri ??= await openDocumentTree(initialUri: uri);
-  }
-
-  return tempUri;
+  return uri;
 }
 
 /// Convert a [uriPath] to a SD path
@@ -198,39 +208,31 @@ String toUriPath(String sdPath) {
   return uriPath;
 }
 
-const List<DocumentFileColumn> columns = <DocumentFileColumn>[
-  DocumentFileColumn.displayName,
-  DocumentFileColumn.lastModified,
-  DocumentFileColumn.mimeType,
-];
-Future<List<DocumentFile>> recursiveListFiles(Uri directoryUri) async {
-  if (directoryUri.path.contains('.thumbnails')) {
+Future<List<SafDocumentFile>> recursiveListFiles(String directoryUri) async {
+  logger.d("Recursively scanning $directoryUri");
+  if (directoryUri.contains('.thumbnails')) {
+    logger.d('Not scanning, contains .thumbnails $directoryUri.');
     return [];
   }
 
-  bool hasPermission = await canRead(directoryUri) ?? false;
-  if (!hasPermission) {
-    logger.d('Failed to read $directoryUri.');
-    return [];
-  }
+  // seems to error
+  // bool hasPermission = await _safUtilPlugin.hasPersistedPermission(directoryUri);
+  // if (!hasPermission) {
+  //   logger.d('Failed to read $directoryUri.');
+  //   return [];
+  // }
 
-  logger.d(directoryUri);
-  List<DocumentFile> unfilteredfiles = [];
-  Stream<DocumentFile> stream = listFiles(directoryUri, columns: columns);
+  List<SafDocumentFile> unfilteredFiles = await _safUtilPlugin.list(
+    directoryUri,
+  );
 
-  // take files from the stream and close it
-  StreamSubscription sub = stream.listen((file) {
-    unfilteredfiles.add(file);
-  });
-  await sub.asFuture();
-  sub.cancel();
-
-  List<DocumentFile> files = [];
-  for (DocumentFile file in unfilteredfiles) {
+  List<SafDocumentFile> files = [];
+  for (SafDocumentFile file in unfilteredFiles) {
     logger.d('Found ${file.name}.');
-    if (file.isDirectory ?? false) {
+    if (file.isDir) {
       files.addAll(await recursiveListFiles(file.uri));
-    } else if (file.type == 'audio/mpeg' || file.type == 'audio/x-mpegurl') {
+      // TODO: improve this check for audio files
+    } else if (file.name.contains('.mp3') || file.name.contains('.m3u') || file.name.contains('.m3u8')) {
       files = [...files, file];
     }
   }
@@ -248,12 +250,14 @@ Future<List<Playlist>> loadPlaylists() async {
   List<Playlist> playlists = [];
 
   if (Platform.isAndroid) {
-    final Uri playlistUri = await getPlaylistsUri();
+    final String playlistUri = await getPlaylistsUri();
 
-    List<DocumentFile> playlistFiles = await recursiveListFiles(playlistUri);
-    logger.d("Asynchronously loading playlists.");
-    for (DocumentFile entity in playlistFiles) {
-      if (entity.type == 'audio/x-mpegurl') {
+    logger.d("Asynchronously loading playlists from $playlistUri");
+    List<SafDocumentFile> playlistFiles = await recursiveListFiles(playlistUri);
+    logger.d("Playlists ${playlistFiles.length}");
+    for (SafDocumentFile entity in playlistFiles) {
+      // TODO: improve this check for audio files
+      if (entity.name.contains('.m3u') || entity.name.contains('.m3u8')) {
         playlists.add(await toPlaylist(entity));
       }
     }
@@ -275,17 +279,13 @@ Future<List<Audio>> loadAudio() async {
   List<Audio> songs = [];
   List<Future<Audio>> parsingSongs = [];
   if (Platform.isAndroid) {
-    final Uri musicUri = Uri.parse(
-        'content://com.android.externalstorage.documents/tree/primary%3AMusic');
-    await waitSafPermission(musicUri);
-
     int processing = 0;
     int batchSize = 20;
-    List<DocumentFile> audioFiles = await recursiveListFiles(musicUri);
     logger.d("Asynchronously loading audio.");
-    for (DocumentFile entity in audioFiles) {
+    List<SafDocumentFile> audioFiles = await recursiveListFiles('content://com.android.externalstorage.documents/tree/primary%3AMusic');
+    for (SafDocumentFile entity in audioFiles) {
       for (var entry in audioFileFormats.entries) {
-        if (entity.type == entry.key) {
+        if (path.extension(entity.name) == entry.key) {
           // process in batches of batchSize
           if (processing > batchSize) {
             await Future.wait(parsingSongs).then(
@@ -305,10 +305,9 @@ Future<List<Audio>> loadAudio() async {
   }
 
   // wait for the last futures to finish
-  await Future.wait(parsingSongs).then(
-    (loadedAudios) => {songs.addAll(loadedAudios)},
-  );
+  await Future.wait(parsingSongs)
+      .then((loadedAudios) => {songs.addAll(loadedAudios)});
   completer.complete(true);
-  logger.d("Parsed all audio");
+  logger.d("Parsed all audio, found ${songs.length}");
   return songs;
 }

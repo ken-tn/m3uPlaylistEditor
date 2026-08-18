@@ -4,15 +4,21 @@ import 'dart:typed_data';
 
 import 'package:m3u_playlist/models/playlist_model.dart';
 import 'package:m3u_playlist/utilities/sql_utils.dart';
-import 'package:shared_storage/saf.dart';
+import 'package:saf_stream/saf_stream.dart';
+import 'package:saf_util/saf_util_platform_interface.dart';
 import 'file_utils.dart';
+import 'log.dart';
 
-Future<Playlist> toPlaylist(DocumentFile file) async {
+final _safStreamPlugin = SafStream();
+
+Future<Playlist> toPlaylist(SafDocumentFile file) async {
   List<String> songs = [];
 
-  Uint8List content = (await file.getContent())!;
+  logger.d("Reading playlist ${file.uri}");
+  Uint8List content = await _safStreamPlugin.readFileBytes(file.uri);
   if (content.isEmpty) {
-    return Playlist(path: file.uri.path, songs: []);
+    logger.d("Empty playlist found ${file.uri}");
+    return Playlist(path: file.uri, songs: []);
   }
 
   const splitter = LineSplitter();
@@ -20,8 +26,9 @@ Future<Playlist> toPlaylist(DocumentFile file) async {
       .convert(utf8.decode(content))
       .forEach((line) => songs.add(toUriPath(line)));
 
-  Playlist newPlaylist = Playlist(path: file.uri.path, songs: songs);
+  Playlist newPlaylist = Playlist(path: file.uri, songs: songs);
   insertPlaylist(newPlaylist);
 
+  logger.d("Playlist found ${file.uri}");
   return newPlaylist;
 }

@@ -2,26 +2,37 @@
 
 M3U playlist editor for Android.
 
-Android Version | SDK Version  | Supported |
-| ------------  | ------------ | --------- |
-| 10            | 29           | ✅        |
-| 12            | 31           | ✅        |
-| 13            | 33           | ✅        |
+| Android Version | SDK Version | Supported |
+|-----------------|-------------|-----------|
+| 10              | 29          | ✅         |
+| 12              | 31          | ✅         |
+| 13              | 33          | ✅         |
+| 15              | 35          | ✅         |
+| 16              | 36          | ✅         |
+| 17              | 37          | ✅         |
 
 ## Build from source
 
-<b>Install flutter</b>
+<b>Prerequisites</b>
 
-https://docs.flutter.dev/get-started/install
+<ul>
+<li>Flutter (https://docs.flutter.dev/get-started/install)</li>
+<li>Java 25</li>
+</ul>
+
+<b>Android Studio</b>
+<ol>
+<li>Create virtual device in device manager.</li>
+<li>`adb devices -l` to list your emulator device.</li>
+<li>Replace DEVICE_ID in build.bat with your connected device id.</li>
+</ol>
 
 <b>Windows</b>
-
-Replace DEVICE_ID in build.bat with your connected device id.
-
-`adb devices -l` to list connected devices.
-
-Run `./build.bat` to build and install apk.
-
+<ol>
+<li>`adb devices -l` to list connected devices.</li>
+<li>Replace DEVICE_ID in build.bat with your connected device id.</li>
+<li>Run `./build.bat` to build and install apk.</li>
+</ol>
 
 ## Getting Started
 

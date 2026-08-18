@@ -1,24 +1,26 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ffmpeg_kit_flutter/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter/ffprobe_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
 import 'package:m3u_playlist/models/audio_model.dart';
 import 'package:m3u_playlist/utilities/sql_utils.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_storage/saf.dart';
+import 'package:saf_stream/saf_stream.dart';
+import 'package:saf_util/saf_util_platform_interface.dart';
 import 'package:uuid/uuid.dart';
 
 import 'log.dart';
 
+final _safStreamPlugin = SafStream();
 const uuid = Uuid();
 
-Future<Audio> toMP3(DocumentFile file) async {
+Future<Audio> toMP3(SafDocumentFile file) async {
   // check the database first
-  String uripath = file.uri.path;
+  String uripath = file.uri;
   logger.i(uripath);
   List results = await findAudio(uripath);
-  int lastModified = file.lastModified!.millisecondsSinceEpoch;
+  int lastModified = file.lastModified;
   if (results.isNotEmpty) {
     logger.d("Loading database entry for $uripath");
     var entry = results[0].row;
@@ -35,7 +37,7 @@ Future<Audio> toMP3(DocumentFile file) async {
   String coverName = uuid.v4();
   String imagePath = "$coverPath/$coverName.jpg";
   File mp3copy = File("${(await getTemporaryDirectory()).path}/$coverName.mp3");
-  mp3copy.writeAsBytes((await file.getContent())!);
+  mp3copy.writeAsBytes(await _safStreamPlugin.readFileBytes(file.uri));
   final session = await FFprobeKit.getMediaInformation(mp3copy.path);
   final information = session.getMediaInformation();
   await FFmpegKit.execute(
@@ -53,7 +55,7 @@ Future<Audio> toMP3(DocumentFile file) async {
     logger.e("Failed to get information on $uripath.");
     final returnCode = await session.getReturnCode();
     final failStackTrace = await session.getFailStackTrace();
-    logger.e(returnCode, failStackTrace);
+    logger.e(returnCode, error: failStackTrace);
 
     // TODO: This could lock the app if a file is corrupt
 

@@ -51,7 +51,7 @@ const Map<String, Function> buttons = {
 };
 
 class _PlaylistWidget extends State<PlaylistWidget> {
-  void showAction(BuildContext context, var playlist, AppState appState) {
+  void showAction(BuildContext context, playlist, AppState appState) {
     showDialog(
       context: context,
       builder: (context) {
