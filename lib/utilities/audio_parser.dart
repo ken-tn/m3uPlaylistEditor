@@ -33,9 +33,9 @@ Future<Audio> parseAudioFile(SafDocumentFile file) async {
   if (results.isNotEmpty) {
     final entry = results.first.row;
 
-    final cachedLastModified = _parseInt(entry[2]) ?? 0;
+    final cachedLastModified = _parseInt(entry[2]);
 
-    if (cachedLastModified == lastModified) {
+    if (cachedLastModified != null && cachedLastModified == lastModified) {
       logger.d('Loading cached database entry for $uri');
 
       return Audio(
