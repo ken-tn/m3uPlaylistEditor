@@ -13,7 +13,18 @@ import 'log.dart';
 import 'audio_parser.dart';
 import 'playlist_parser.dart';
 
-const List<String> audioFileFormats = ['.mp3', '.mp4', '.m4a,', '.m4b', '.aac', '.opus', '.flac', '.ogg', '.wav', '.opus'];
+const List<String> audioFileFormats = [
+  '.mp3',
+  '.mp4',
+  '.m4a,',
+  '.m4b',
+  '.aac',
+  '.opus',
+  '.flac',
+  '.ogg',
+  '.wav',
+  '.opus',
+];
 
 final _safUtilPlugin = SafUtil();
 final _safStreamPlugin = SafStream();
@@ -126,7 +137,10 @@ List<FileSystemEntity> ignoredListSync(
 }
 
 Future<String> waitSafPermission(String uri) async {
-  final hasPersistPermission = await _safUtilPlugin.hasPersistedPermission(uri, checkWrite: true);
+  final hasPersistPermission = await _safUtilPlugin.hasPersistedPermission(
+    uri,
+    checkWrite: true,
+  );
   if (hasPersistPermission) {
     return uri;
   }
@@ -163,7 +177,8 @@ String toUriPath(String sdPath) {
   // Uri encode path
   uriPath = Uri.encodeComponent(uriPath);
   // Prefix with Uri location
-  uriPath = 'content://com.android.externalstorage.documents/tree/primary%3A$dirName/document/primary%3A$uriPath';
+  uriPath =
+      'content://com.android.externalstorage.documents/tree/primary%3A$dirName/document/primary%3A$uriPath';
 
   return uriPath;
 }
@@ -192,7 +207,9 @@ Future<List<SafDocumentFile>> recursiveListFiles(String directoryUri) async {
     if (file.isDir) {
       files.addAll(await recursiveListFiles(file.uri));
       // TODO: improve this check for audio files
-    } else if (audioFileFormats.contains(extension(file.name)) || file.name.contains('.m3u') || file.name.contains('.m3u8')) {
+    } else if (audioFileFormats.contains(extension(file.name)) ||
+        file.name.contains('.m3u') ||
+        file.name.contains('.m3u8')) {
       files = [...files, file];
     }
   }
@@ -201,6 +218,7 @@ Future<List<SafDocumentFile>> recursiveListFiles(String directoryUri) async {
 }
 
 Future? isLoading;
+
 Future<List<Playlist>> loadPlaylists() async {
   if (isLoading != null) {
     await isLoading;
@@ -242,7 +260,9 @@ Future<List<Audio>> loadAudio() async {
     int processing = 0;
     int batchSize = 20;
     logger.d("Asynchronously loading audio.");
-    List<SafDocumentFile> audioFiles = await recursiveListFiles('content://com.android.externalstorage.documents/tree/primary%3AMusic');
+    List<SafDocumentFile> audioFiles = await recursiveListFiles(
+      'content://com.android.externalstorage.documents/tree/primary%3AMusic',
+    );
     for (SafDocumentFile entity in audioFiles) {
       for (var entry in audioFileFormats) {
         if (extension(entity.name) == entry) {
