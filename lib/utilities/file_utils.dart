@@ -2,61 +2,21 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:m3u_playlist/models/audio_model.dart';
 import 'package:m3u_playlist/models/playlist_model.dart';
 import 'package:path/path.dart';
-import 'package:path/path.dart' as path;
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:saf_util/saf_util_platform_interface.dart';
 
 import 'log.dart';
-import 'mp3_parser.dart';
+import 'audio_parser.dart';
 import 'playlist_parser.dart';
 
-const Map<String, Function> audioFileFormats = {'.mp3': toMP3};
-// '.mp4',
-// '.m4a',
-// '.m4b',
-// '.aac',
-// '.flac',
-// '.ogg',
-// '.wav',
-// '.opus',
+const List<String> audioFileFormats = ['.mp3', '.mp4', '.m4a,', '.m4b', '.aac', '.opus', '.flac', '.ogg', '.wav', '.opus'];
 
 final _safUtilPlugin = SafUtil();
 final _safStreamPlugin = SafStream();
-
-Future<void> _requestPermissions() async {
-  if (Platform.isAndroid) {
-    var androidInfo = await DeviceInfoPlugin().androidInfo;
-    final int sdkInt = androidInfo.version.sdkInt;
-    if (sdkInt <= 29) {
-      // await [
-      //   Permission.storage,
-      // ].request();
-    } else if (sdkInt >= 30) {
-      // await [
-      //   Permission.manageExternalStorage,
-      // ].request();
-    }
-
-    return;
-  }
-
-  if (Platform.isIOS) {
-    // var iosInfo = await DeviceInfoPlugin().iosInfo;
-    // var systemName = iosInfo.systemName;
-    // var version = iosInfo.systemVersion;
-    // var name = iosInfo.name;
-    // var model = iosInfo.model;
-    // print('$systemName $version, $name $model');
-    // iOS 13.1, iPhone 11 Pro Max iPhone
-
-    return;
-  }
-}
 
 Future<String> getPlaylistsUri() async {
   final bool grantedMusic = await _safUtilPlugin.hasPersistedPermission(
@@ -68,7 +28,7 @@ Future<String> getPlaylistsUri() async {
   // App uses permissions to track playlist directories
   if (!grantedMusic) {
     await waitSafPermission(
-      'content://com.android.externalstorage.documents/document/primary%3APlaylists',
+      'content://com.android.externalstorage.documents/document/primary%3AMusic',
     );
     logger.d("Waiting for Music directory permissions...");
   }
@@ -232,7 +192,7 @@ Future<List<SafDocumentFile>> recursiveListFiles(String directoryUri) async {
     if (file.isDir) {
       files.addAll(await recursiveListFiles(file.uri));
       // TODO: improve this check for audio files
-    } else if (file.name.contains('.mp3') || file.name.contains('.m3u') || file.name.contains('.m3u8')) {
+    } else if (audioFileFormats.contains(extension(file.name)) || file.name.contains('.m3u') || file.name.contains('.m3u8')) {
       files = [...files, file];
     }
   }
@@ -284,8 +244,8 @@ Future<List<Audio>> loadAudio() async {
     logger.d("Asynchronously loading audio.");
     List<SafDocumentFile> audioFiles = await recursiveListFiles('content://com.android.externalstorage.documents/tree/primary%3AMusic');
     for (SafDocumentFile entity in audioFiles) {
-      for (var entry in audioFileFormats.entries) {
-        if (path.extension(entity.name) == entry.key) {
+      for (var entry in audioFileFormats) {
+        if (extension(entity.name) == entry) {
           // process in batches of batchSize
           if (processing > batchSize) {
             await Future.wait(parsingSongs).then(
@@ -297,7 +257,7 @@ Future<List<Audio>> loadAudio() async {
             );
           }
           processing++;
-          Future<Audio> parsedAudio = entry.value(entity);
+          Future<Audio> parsedAudio = parseAudioFile(entity);
           parsingSongs.add(parsedAudio);
         }
       }

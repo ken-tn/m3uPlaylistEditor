@@ -8,7 +8,7 @@ import 'package:m3u_playlist/models/audio_model.dart';
 import 'log.dart';
 
 const String databaseName = 'm3u_playlist_data.db';
-const int databaseVersion = 8;
+const int databaseVersion = 9;
 
 Future<Database> connectToDatabase() async {
   return openDatabase(
@@ -21,7 +21,7 @@ Future<Database> loadDatabase() async {
   const String createPlaylistsSql =
       'CREATE TABLE IF NOT EXISTS Playlist(path VARCHAR PRIMARY KEY);';
   const String createAudioSql =
-      'CREATE TABLE IF NOT EXISTS Audio(path VARCHAR PRIMARY KEY, filetype VARCHAR, tags VARCHAR);';
+      'CREATE TABLE IF NOT EXISTS Audio(path VARCHAR PRIMARY KEY, filetype VARCHAR, lastModified INTEGER, tags VARCHAR);';
   const String createDeletedSql =
       'CREATE TABLE IF NOT EXISTS Deleted(id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR, data VARCHAR)';
   final db = await openDatabase(
@@ -67,7 +67,7 @@ Future<List> findAudio(String path) async {
   Database db = await connectToDatabase();
   List result = await db.query(
     'Audio',
-    columns: ['path', 'filetype', 'tags'],
+    columns: ['path', 'filetype', 'lastModified', 'tags'],
     where: 'path = ?',
     whereArgs: [path],
   );
