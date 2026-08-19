@@ -22,12 +22,11 @@ class _EditorPage extends State<EditorPage> {
   List<Audio> _songData = [];
   String dropdownValue = dropDown.first;
   Future<void> _performSearch() async {
+    final filters = _parseSearchQuery(_searchController.text);
+
     setState(() {
       filteredSongs = _songData
-          .where((element) => element
-              .name()
-              .toLowerCase()
-              .contains(_searchController.text.toLowerCase()))
+          .where((song) => _matchesSearch(song, filters))
           .toList();
     });
 
@@ -307,6 +306,83 @@ class _SearchWidget extends State<SearchWidget> {
           )),
     );
   }
+}
+
+class SearchFilter {
+  final String? tag;
+  final String value;
+
+  const SearchFilter({
+    this.tag,
+    required this.value,
+  });
+}
+
+List<SearchFilter> _parseSearchQuery(String query) {
+  final filters = <SearchFilter>[];
+
+  for (final part in query.split(',')) {
+    final term = part.trim();
+
+    if (term.isEmpty) {
+      continue;
+    }
+
+    final separator = term.indexOf(':');
+
+    if (separator == -1) {
+      // No tag specified, so search the filename.
+      filters.add(
+        SearchFilter(
+          value: term.toLowerCase(),
+        ),
+      );
+
+      continue;
+    }
+
+    final tag = term.substring(0, separator).trim().toLowerCase();
+    final value = term.substring(separator + 1).trim().toLowerCase();
+
+    if (tag.isEmpty || value.isEmpty) {
+      continue;
+    }
+
+    filters.add(
+      SearchFilter(
+        tag: tag,
+        value: value,
+      ),
+    );
+  }
+
+  return filters;
+}
+
+bool _matchesSearch(Audio audio, List<SearchFilter> filters) {
+  if (filters.isEmpty) {
+    return true;
+  }
+
+  return filters.every((filter) {
+    if (filter.tag == null) {
+      return audio
+          .name()
+          .toLowerCase()
+          .contains(filter.value);
+    }
+
+    final value = audio.tags[filter.tag!];
+
+    if (value == null) {
+      return false;
+    }
+
+    return value
+        .toString()
+        .toLowerCase()
+        .contains(filter.value);
+  });
 }
 
 typedef ChangeCallback = void Function(String value);
