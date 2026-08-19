@@ -88,13 +88,7 @@ Future<String> getPlaylistsUri() async {
 }
 
 Future<Object?> createPlaylistFile(String name) async {
-  //await _requestPermissions();
   final String playlistUri = await getPlaylistsUri();
-
-  // TODO: fix this
-  // const List<DocumentFileColumn> columns = <DocumentFileColumn>[
-  //   DocumentFileColumn.displayName,
-  // ];
 
   final List<SafDocumentFile> files = await _safUtilPlugin.list(playlistUri);
 
@@ -104,12 +98,11 @@ Future<Object?> createPlaylistFile(String name) async {
     }
   }
 
-  Uint8List empty = Uint8List(0);
   return await _safStreamPlugin.writeFileBytes(
     playlistUri,
     '$name.m3u',
     'audio/x-mpegurl',
-    empty,
+    Uint8List(0),
   );
 }
 
@@ -190,13 +183,6 @@ Future<List<SafDocumentFile>> recursiveListFiles(String directoryUri) async {
     return [];
   }
 
-  // seems to error
-  // bool hasPermission = await _safUtilPlugin.hasPersistedPermission(directoryUri);
-  // if (!hasPermission) {
-  //   logger.d('Failed to read $directoryUri.');
-  //   return [];
-  // }
-
   List<SafDocumentFile> unfilteredFiles = await _safUtilPlugin.list(
     directoryUri,
   );
@@ -206,8 +192,9 @@ Future<List<SafDocumentFile>> recursiveListFiles(String directoryUri) async {
     logger.d('Found ${file.name}.');
     if (file.isDir) {
       files.addAll(await recursiveListFiles(file.uri));
-      // TODO: improve this check for audio files
-    } else if (audioFileFormats.contains(extension(file.name)) ||
+    } else if (
+    // Audio files and playlists
+    audioFileFormats.contains(extension(file.name)) ||
         file.name.contains('.m3u') ||
         file.name.contains('.m3u8')) {
       files = [...files, file];
@@ -234,7 +221,7 @@ Future<List<Playlist>> loadPlaylists() async {
     List<SafDocumentFile> playlistFiles = await recursiveListFiles(playlistUri);
     logger.d("Playlists ${playlistFiles.length}");
     for (SafDocumentFile entity in playlistFiles) {
-      // TODO: improve this check for audio files
+      // Is it a playlist?
       if (entity.name.contains('.m3u') || entity.name.contains('.m3u8')) {
         playlists.add(await toPlaylist(entity));
       }
@@ -252,7 +239,6 @@ Future<List<Audio>> loadAudio() async {
   }
   final Completer completer = Completer<bool>();
   isLoading = completer.future;
-  //await _requestPermissions();
 
   List<Audio> songs = [];
   List<Future<Audio>> parsingSongs = [];
