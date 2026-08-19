@@ -16,14 +16,13 @@ import 'playlist_parser.dart';
 const List<String> audioFileFormats = [
   '.mp3',
   '.mp4',
-  '.m4a,',
+  '.m4a',
   '.m4b',
   '.aac',
   '.opus',
   '.flac',
   '.ogg',
   '.wav',
-  '.opus',
 ];
 
 final _safUtilPlugin = SafUtil();
@@ -194,7 +193,7 @@ Future<List<SafDocumentFile>> recursiveListFiles(String directoryUri) async {
       files.addAll(await recursiveListFiles(file.uri));
     } else if (
     // Audio files and playlists
-    audioFileFormats.contains(extension(file.name)) ||
+    audioFileFormats.contains(extension(file.name).toLowerCase()) ||
         file.name.contains('.m3u') ||
         file.name.contains('.m3u8')) {
       files = [...files, file];
@@ -251,7 +250,7 @@ Future<List<Audio>> loadAudio() async {
     );
     for (SafDocumentFile entity in audioFiles) {
       for (var entry in audioFileFormats) {
-        if (extension(entity.name) == entry) {
+        if (extension(entity.name).toLowerCase() == entry) {
           // process in batches of batchSize
           if (processing > batchSize) {
             await Future.wait(parsingSongs).then(

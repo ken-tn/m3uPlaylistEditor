@@ -103,15 +103,6 @@ Future<Audio> parseAudioFile(SafDocumentFile file) async {
     }
 
     // -------------------------------------------------------------------------
-    // Extract embedded cover
-    // -------------------------------------------------------------------------
-
-    final hasCover = _hasAttachedPicture(information);
-    if (hasCover) {
-      await _extractCover(inputPath: audioPath, outputPath: coverPath);
-    }
-
-    // -------------------------------------------------------------------------
     // Construct Audio
     // -------------------------------------------------------------------------
 
@@ -123,12 +114,34 @@ Future<Audio> parseAudioFile(SafDocumentFile file) async {
       final rawTags = format['tags'];
 
       if (rawTags is Map) {
-        for (final entry in rawTags.entries) {
-          if (entry.key != null && entry.value != null) {
-            tags[entry.key.toString().toLowerCase()] = entry.value;
+        _addTags(tags, rawTags);
+      }
+    }
+
+    // Check stream-level tags as well.
+    if (tags.isEmpty) {
+      final streams = information.getStreams();
+
+      for (final stream in streams) {
+        final properties = stream.getAllProperties();
+
+        if (properties != null) {
+          final rawTags = properties['tags'];
+
+          if (rawTags is Map) {
+            _addTags(tags, rawTags);
           }
         }
       }
+    }
+
+    // -------------------------------------------------------------------------
+    // Extract embedded cover
+    // -------------------------------------------------------------------------
+
+    final hasCover = _hasAttachedPicture(information);
+    if (hasCover) {
+      await _extractCover(inputPath: audioPath, outputPath: coverPath);
     }
 
     if (hasCover) {
@@ -140,9 +153,10 @@ Future<Audio> parseAudioFile(SafDocumentFile file) async {
 
     logger.d('Parsed tags for $uri: $tags');
 
+    final fileType = extension(file.name).toLowerCase();
     final audio = Audio(
       path: uri,
-      fileType: extension(file.name).toLowerCase(),
+      fileType: fileType,
       lastModified: lastModified,
       tags: tags,
     );
@@ -224,6 +238,14 @@ Future<bool> _extractCover({
     );
 
     return false;
+  }
+}
+
+void _addTags(Map<String, dynamic> destination, Map<dynamic, dynamic> source) {
+  for (final entry in source.entries) {
+    if (entry.key != null && entry.value != null) {
+      destination[entry.key.toString().toLowerCase()] = entry.value;
+    }
   }
 }
 
