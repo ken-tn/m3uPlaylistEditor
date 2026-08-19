@@ -142,7 +142,7 @@ Future<Audio> parseAudioFile(SafDocumentFile file) async {
 
     final audio = Audio(
       path: uri,
-      fileType: extension(file.name),
+      fileType: extension(file.name).toLowerCase(),
       lastModified: lastModified,
       tags: tags,
     );
